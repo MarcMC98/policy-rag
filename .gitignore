@@ -1,0 +1,9 @@
+.venv
+.env
+chroma_store/
+media
+db.sqlite3
+rag/__pycache__/
+rag/migrations/__pycache__/
+rag/services/__pycache__/
+rag_policy/__pycache__/

@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Policy RAG Chat</title>
+    <style>
+      body {
+        font-family: system-ui, Arial;
+        max-width: 900px;
+        margin: 20px auto;
+      }
+      #chat {
+        border: 1px solid #ddd;
+        padding: 12px;
+        height: 420px;
+        overflow-y: auto;
+      }
+      .msg {
+        margin: 8px 0;
+      }
+      .user {
+        font-weight: 600;
+      }
+      .bot {
+        color: #0b5394;
+      }
+      .cit {
+        font-size: 12px;
+        color: #555;
+        margin-top: 6px;
+      }
+      input {
+        width: 80%;
+        padding: 10px;
+      }
+      button {
+        padding: 10px 14px;
+      }
+      .topbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="topbar">
+      <h2>Company Policy RAG Agent</h2>
+      <div>
+        Logged in as <b>{{ request.user.username }}</b> |
+        <div>
+          Logged in as <b>{{ request.user.username }}</b> |
+          <form method="POST" action="/logout/" style="display: inline">
+            {% csrf_token %}
+            <button
+              type="submit"
+              style="
+                border: none;
+                background: none;
+                color: #0b5394;
+                cursor: pointer;
+                padding: 0;
+              "
+            >
+              Logout
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- hidden csrf injector so cookie is set -->
+    <form style="display: none">{% csrf_token %}</form>
+
+    <div id="chat"></div>
+
+    <div style="margin-top: 10px">
+      <input id="q" placeholder="Ask about policy..." />
+      <button onclick="send()">Send</button>
+    </div>
+
+    <script>
+      const chat = document.getElementById("chat");
+
+      function addMsg(text, cls) {
+        const div = document.createElement("div");
+        div.className = "msg " + cls;
+        div.innerHTML = text;
+        chat.appendChild(div);
+        chat.scrollTop = chat.scrollHeight;
+      }
+
+      function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== "") {
+          const cookies = document.cookie.split(";");
+          for (let cookie of cookies) {
+            cookie = cookie.trim();
+            if (cookie.startsWith(name + "=")) {
+              cookieValue = decodeURIComponent(
+                cookie.substring(name.length + 1)
+              );
+              break;
+            }
+          }
+        }
+        return cookieValue;
+      }
+
+      async function send() {
+        const q = document.getElementById("q").value.trim();
+        if (!q) return;
+
+        addMsg(`<span class="user">You:</span> ${q}`, "user");
+        document.getElementById("q").value = "";
+
+        const csrftoken = getCookie("csrftoken");
+
+        const res = await fetch("/api/ask/", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrftoken,
+          },
+          body: JSON.stringify({ question: q }),
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          addMsg(
+            `<span class="bot">Error:</span> ${data.error || "Request failed"}`,
+            "bot"
+          );
+          return;
+        }
+
+        addMsg(`<span class="bot">Bot:</span> ${data.answer}`, "bot");
+
+        if (data.citations?.length) {
+          const cits = data.citations
+            .map(
+              (c) =>
+                `${c.source} (chunk ${c.chunk_index}, ${
+                  c.access_level
+                }, dist ${Number(c.distance).toFixed(3)})`
+            )
+            .join("<br/>");
+
+          addMsg(`<div class="cit"><b>Sources:</b><br/>${cits}</div>`, "cit");
+        }
+      }
+    </script>
+  </body>
+</html>
